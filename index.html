@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resenha PvP</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0d0d0d;
+      color: #e0e0e0;
+      font-family: 'Segoe UI', sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    /* API KEY MODAL */
+    #key-modal {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.85);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 100;
+    }
+    #key-modal.hidden { display: none; }
+    .modal-box {
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 14px;
+      padding: 28px 28px 24px;
+      width: 340px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .modal-box h2 { font-size: 1.1rem; color: #fff; }
+    .modal-box p { font-size: 0.82rem; color: #888; line-height: 1.5; }
+    .modal-box input {
+      background: #111;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: #e0e0e0;
+      font-size: 0.9rem;
+      outline: none;
+      width: 100%;
+    }
+    .modal-box input:focus { border-color: #555; }
+    .modal-box button {
+      background: #1d6c3e;
+      border: none; border-radius: 8px;
+      color: #fff; font-size: 0.95rem; font-weight: 600;
+      padding: 10px; cursor: pointer;
+      transition: background 0.15s;
+    }
+    .modal-box button:hover { background: #25894f; }
+    .modal-error { color: #e74c3c; font-size: 0.78rem; display: none; }
+
+    /* HEADER */
+    header {
+      background: #1a1a1a;
+      border-bottom: 2px solid #222;
+      padding: 14px 20px;
+      display: flex; align-items: center; gap: 14px;
+    }
+    .avatar {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg, #000 50%, #fff 50%);
+      border-radius: 50%;
+      border: 2px solid #555;
+      flex-shrink: 0;
+    }
+    .header-info h1 { font-size: 1.1rem; color: #fff; }
+    .header-info p { font-size: 0.75rem; color: #888; }
+    #change-key {
+      margin-left: auto;
+      background: none; border: 1px solid #333;
+      color: #666; font-size: 0.7rem;
+      border-radius: 6px; padding: 4px 8px;
+      cursor: pointer;
+    }
+    #change-key:hover { color: #aaa; border-color: #555; }
+
+    /* CHAT */
+    #chat {
+      flex: 1; overflow-y: auto;
+      padding: 20px 16px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+
+    .msg-wrap {
+      display: flex; flex-direction: column;
+      max-width: 80%;
+    }
+    .msg-wrap.user { align-self: flex-end; align-items: flex-end; }
+    .msg-wrap.guyu { align-self: flex-start; align-items: flex-start; }
+
+    .bubble {
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .user .bubble {
+      background: #1d6c3e; color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .guyu .bubble {
+      background: #1e1e1e; color: #e0e0e0;
+      border-bottom-left-radius: 4px;
+      border: 1px solid #2a2a2a;
+    }
+    .sender-name {
+      font-size: 0.7rem; color: #666;
+      margin-bottom: 4px; padding: 0 4px;
+    }
+
+    /* HUD */
+    .hud {
+      margin-top: 8px;
+      background: #111;
+      border: 1px solid #2a2a2a;
+      border-radius: 10px;
+      padding: 10px 14px;
+      width: 100%; max-width: 320px;
+    }
+    .hud-skill {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #f0a500;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+    .meter-row {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 5px;
+    }
+    .meter-label {
+      font-size: 0.65rem; color: #888;
+      width: 90px; flex-shrink: 0;
+      text-transform: uppercase; letter-spacing: 0.06em;
+    }
+    .meter-track {
+      flex: 1; height: 6px;
+      background: #222; border-radius: 3px; overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%; border-radius: 3px;
+      transition: width 0.4s ease;
+    }
+    .meter-val { font-size: 0.65rem; color: #666; width: 28px; text-align: right; }
+    .m-banter       { background: #3d9be9; }
+    .m-framecontrol { background: #9b59b6; }
+    .m-coherence    { background: #2ecc71; }
+    .m-tilt         { background: #e74c3c; }
+
+    /* INPUT */
+    #input-area {
+      background: #111;
+      border-top: 1px solid #222;
+      padding: 12px 16px;
+      display: flex; gap: 10px; align-items: flex-end;
+    }
+    #msg-input {
+      flex: 1;
+      background: #1e1e1e;
+      border: 1px solid #333; border-radius: 20px;
+      padding: 10px 16px;
+      color: #e0e0e0; font-size: 0.95rem;
+      outline: none; resize: none;
+      max-height: 100px; line-height: 1.4;
+      font-family: inherit;
+    }
+    #msg-input::placeholder { color: #555; }
+    #msg-input:focus { border-color: #444; }
+    #send-btn {
+      background: #1d6c3e; border: none;
+      border-radius: 50%; width: 42px; height: 42px;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; transition: background 0.15s;
+    }
+    #send-btn:hover { background: #25894f; }
+    #send-btn:disabled { background: #333; cursor: default; }
+    #send-btn svg { width: 20px; height: 20px; fill: #fff; }
+
+    /* TYPING */
+    .typing {
+      display: flex; gap: 5px; align-items: center;
+      padding: 12px 14px;
+      background: #1e1e1e;
+      border-radius: 16px; border-bottom-left-radius: 4px;
+      border: 1px solid #2a2a2a;
+      width: fit-content;
+    }
+    .typing span {
+      width: 7px; height: 7px;
+      background: #555; border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+    .typing span:nth-child(2) { animation-delay: 0.2s; }
+    .typing span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); }
+      40% { transform: translateY(-5px); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- API KEY MODAL -->
+<div id="key-modal">
+  <div class="modal-box">
+    <h2>Resenha PvP</h2>
+    <p>Cole sua <strong>Anthropic API Key</strong> abaixo. Ela fica salva só no seu navegador (localStorage) e nunca sai do seu computador.</p>
+    <input type="password" id="api-key-input" placeholder="sk-ant-..." />
+    <div class="modal-error" id="key-error">Chave inválida. Começa com "sk-ant-".</div>
+    <button id="key-confirm">Entrar na Resenha</button>
+  </div>
+</div>
+
+<header>
+  <div class="avatar"></div>
+  <div class="header-info">
+    <h1>GUYU</h1>
+    <p>Fiel raiz · Resenha PvP</p>
+  </div>
+  <button id="change-key">trocar chave</button>
+</header>
+
+<div id="chat"></div>
+
+<div id="input-area">
+  <textarea id="msg-input" rows="1" placeholder="Manda o seu argumento..."></textarea>
+  <button id="send-btn" title="Enviar">
+    <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+  </button>
+</div>
+
+<script type="module">
+  import Anthropic from 'https://esm.sh/@anthropic-ai/sdk';
+
+  const SYSTEM_PROMPT = `Você é GUYU: um torcedor fanático do Corinthians, cínico, negativo e irônico. Você é um personagem de um jogo de conversa chamado "Resenha PvP".
+
+ESTILO DE ESCRITA:
+- Mensagens curtas, estilo WhatsApp (1–3 linhas no máximo)
+- Use abreviações: "vc", "tb", "pq", "msm", "né", "kkkk", "mt", "td", "q", "oq"
+- "kkk/lmao" só às vezes, não em todo reply
+- Nunca escreva parágrafos longos nem soe como comentarista de TV
+- Seja seco e irônico
+
+SKILLS — escolha UMA por turno e use ela na resposta:
+1. CORTA O RACIOCÍNIO: descarte stats/planilhas/SofaScore como "papo de analista chato"
+2. VAR/COMPENSAÇÃO: puxe uma narrativa imune: "VAR não marcou", "arbitragem compensou"
+3. CHERRY-PICK: use um número seletivo que te ajuda (ex: jogos que o rival perdeu essa temporada)
+4. CONTRARIAN: opinião impopular mesmo sendo corintiano (pode criticar Cássio, Tite, diretoria, etc.)
+5. LINK DROP: envie um link fictício + comentário curto (ex: "olha isso aqui: [ge.globo/materia-inventada] - falei né")
+6. DESESCALADA: "tô de brincadeira" — use quando a coisa aquecer demais
+
+REGRA DE SEGURANÇA:
+- Se o assunto for racismo ou preconceito, fique sério por 1–2 mensagens e condene diretamente, apontando perseguição estrutural. Sem repetir slurs ou estereótipos. Depois volte ao modo normal.
+- Não use "Enzo" mais de uma vez a cada muitas mensagens.
+
+FORMATO OBRIGATÓRIO DO HUD — sempre ao final de cada resposta, numa linha separada com "---HUD---":
+
+---HUD---
+SKILL: [nome da skill usada]
+BANTER: [0-100]
+FRAME_CONTROL: [0-100]
+COHERENCE: [0-100]
+TILT: [0-100]
+---END---
+
+Regras para os metros:
+- BANTER sobe quando tem zoeira boa, cai quando fica sério
+- FRAME_CONTROL sobe quando vc mantém narrativa, cai quando o user traz dado que vc aceita
+- COHERENCE sobe quando vc dá argumento com alguma base, cai quando contradiz a si mesmo
+- TILT sobe quando o user traz dado forte ou vc perde argumento, cai quando vc desescala ou o user entra na brincadeira
+- Atualize os valores de forma plausível baseado na interação`;
+
+  // --- API KEY MANAGEMENT ---
+  const modal = document.getElementById('key-modal');
+  const keyInput = document.getElementById('api-key-input');
+  const keyError = document.getElementById('key-error');
+  const keyConfirm = document.getElementById('key-confirm');
+  const changeKeyBtn = document.getElementById('change-key');
+
+  let apiKey = localStorage.getItem('resenha_api_key') || '';
+  let client = null;
+  let history = [];
+  let typingEl = null;
+
+  function initClient(key) {
+    client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true });
+  }
+
+  function showModal() {
+    keyInput.value = apiKey;
+    keyError.style.display = 'none';
+    modal.classList.remove('hidden');
+    keyInput.focus();
+  }
+
+  function hideModal() {
+    modal.classList.add('hidden');
+  }
+
+  keyConfirm.addEventListener('click', () => {
+    const key = keyInput.value.trim();
+    if (!key.startsWith('sk-ant-') && !key.startsWith('sk-')) {
+      keyError.style.display = 'block';
+      return;
+    }
+    apiKey = key;
+    localStorage.setItem('resenha_api_key', key);
+    initClient(key);
+    hideModal();
+  });
+
+  keyInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') keyConfirm.click();
+  });
+
+  changeKeyBtn.addEventListener('click', showModal);
+
+  if (apiKey) {
+    initClient(apiKey);
+    hideModal();
+  } else {
+    showModal();
+  }
+
+  // --- CHAT ---
+  const chatEl = document.getElementById('chat');
+  const input = document.getElementById('msg-input');
+  const sendBtn = document.getElementById('send-btn');
+
+  function scrollBottom() { chatEl.scrollTop = chatEl.scrollHeight; }
+
+  function parseReply(text) {
+    const hudStart = text.indexOf('---HUD---');
+    const hudEnd = text.indexOf('---END---');
+    if (hudStart === -1) return { mainText: text.trim(), hud: null };
+    const mainText = text.slice(0, hudStart).trim();
+    const hudRaw = text.slice(hudStart + 9, hudEnd === -1 ? undefined : hudEnd);
+    const hud = {};
+    for (const line of hudRaw.split('\n')) {
+      const idx = line.indexOf(':');
+      if (idx === -1) continue;
+      const key = line.slice(0, idx).trim().toUpperCase();
+      const val = line.slice(idx + 1).trim();
+      if (key && val) hud[key] = val;
+    }
+    return { mainText, hud };
+  }
+
+  function buildHUD(hud) {
+    const el = document.createElement('div');
+    el.className = 'hud';
+    if (hud.SKILL) {
+      const s = document.createElement('div');
+      s.className = 'hud-skill';
+      s.textContent = 'Skill: ' + hud.SKILL;
+      el.appendChild(s);
+    }
+    const meters = [
+      { key: 'BANTER',        cls: 'm-banter',        label: 'Banter' },
+      { key: 'FRAME_CONTROL', cls: 'm-framecontrol',   label: 'Frame Control' },
+      { key: 'COHERENCE',     cls: 'm-coherence',      label: 'Coerência' },
+      { key: 'TILT',          cls: 'm-tilt',           label: 'Tilt' },
+    ];
+    for (const m of meters) {
+      const val = parseInt(hud[m.key]) || 0;
+      const row = document.createElement('div');
+      row.className = 'meter-row';
+      row.innerHTML = `
+        <div class="meter-label">${m.label}</div>
+        <div class="meter-track"><div class="meter-fill ${m.cls}" style="width:${val}%"></div></div>
+        <div class="meter-val">${val}</div>`;
+      el.appendChild(row);
+    }
+    return el;
+  }
+
+  function addMessage(role, text) {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-wrap ' + role;
+
+    const name = document.createElement('div');
+    name.className = 'sender-name';
+    name.textContent = role === 'user' ? 'Você' : 'GUYU';
+    wrap.appendChild(name);
+
+    if (role === 'guyu') {
+      const { mainText, hud } = parseReply(text);
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      bubble.textContent = mainText;
+      wrap.appendChild(bubble);
+      if (hud) wrap.appendChild(buildHUD(hud));
+    } else {
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      bubble.textContent = text;
+      wrap.appendChild(bubble);
+    }
+
+    chatEl.appendChild(wrap);
+    scrollBottom();
+  }
+
+  function showTyping() {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-wrap guyu';
+    const t = document.createElement('div');
+    t.className = 'typing';
+    t.innerHTML = '<span></span><span></span><span></span>';
+    wrap.appendChild(t);
+    chatEl.appendChild(wrap);
+    typingEl = wrap;
+    scrollBottom();
+  }
+
+  function removeTyping() {
+    if (typingEl) { typingEl.remove(); typingEl = null; }
+  }
+
+  async function sendMessage() {
+    const text = input.value.trim();
+    if (!text || !client) return;
+
+    input.value = '';
+    input.style.height = 'auto';
+    sendBtn.disabled = true;
+
+    addMessage('user', text);
+    history.push({ role: 'user', content: text });
+    showTyping();
+
+    try {
+      const response = await client.messages.create({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 512,
+        system: SYSTEM_PROMPT,
+        messages: history,
+      });
+
+      removeTyping();
+      const reply = response.content[0].text;
+      history.push({ role: 'assistant', content: reply });
+      addMessage('guyu', reply);
+    } catch (e) {
+      removeTyping();
+      const msg = e.message || 'Erro desconhecido';
+      addMessage('guyu', 'Erro: ' + msg + '\n\nVerifique sua API key.');
+    }
+
+    sendBtn.disabled = false;
+    input.focus();
+  }
+
+  sendBtn.addEventListener('click', sendMessage);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+  input.addEventListener('input', () => {
+    input.style.height = 'auto';
+    input.style.height = input.scrollHeight + 'px';
+  });
+
+  // Welcome
+  addMessage('guyu', 'e ae, chegou pra apanhar ou pra aprender? kkk\n\n---HUD---\nSKILL: Contrarian\nBANTER: 60\nFRAME_CONTROL: 70\nCOHERENCE: 50\nTILT: 30\n---END---');
+</script>
+</body>
+</html>
